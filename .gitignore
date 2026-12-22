@@ -16,3 +16,8 @@ __pycache__/
 *.pyc
 venv/
 .venv/
+
+# PyInstaller output
+build/
+dist/
+*.spec

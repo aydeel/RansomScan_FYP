@@ -39,8 +39,15 @@ except ImportError:
     winsound = None
 
 # ───────────────────────── CONFIG ─────────────────────────
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-MODEL_CANDIDATES = [os.path.join(APP_DIR, "model.pkl")]
+import sys
+if getattr(sys, "frozen", False):                    # running as ThreatFlow.exe (PyInstaller)
+    APP_DIR = os.path.dirname(sys.executable)         # writable: settings and logs live next to the .exe
+    RES_DIR = getattr(sys, "_MEIPASS", APP_DIR)       # read-only files bundled inside the .exe
+else:
+    APP_DIR = RES_DIR = os.path.dirname(os.path.abspath(__file__))
+ICON_FILE = os.path.join(RES_DIR, "threatflow.ico")
+MODEL_CANDIDATES = [os.path.join(APP_DIR, "model.pkl"),   # a model placed next to the .exe overrides the bundled one
+                    os.path.join(RES_DIR, "model.pkl")]
 CONFIG_FILE = os.path.join(APP_DIR, "threatflow_config.json")
 OLD_CONFIG_FILE = os.path.join(APP_DIR, "ransomscan_config.json")   # settings from the RansomScan versions
 FALLBACK_IFACE = r"\Device\NPF_{0FC5D8CC-1060-481B-9471-C62886BFD81B}"
@@ -339,6 +346,8 @@ class ThreatFlowApp(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title("ThreatFlow — Malicious Network Activity Early Warning System")
+        if os.path.exists(ICON_FILE):                 # CustomTkinter sets its own icon after ~200 ms, so set ours after it
+            self.after(300, lambda: self._set_icon())
         self.geometry("1440x880"); self.minsize(1180, 720); self.configure(fg_color=BG)
         self.model = None
         for p in MODEL_CANDIDATES:
@@ -501,6 +510,10 @@ class ThreatFlowApp(ctk.CTk):
         hc = card(p); hc.grid(row=4, column=2, columnspan=2, sticky="nsew", padx=(8, 0))
         lbl(hc, "Suspicious hosts", 15, True).pack(anchor="w", padx=18, pady=(14, 4))
         self.host_box = ctk.CTkFrame(hc, fg_color="transparent"); self.host_box.pack(fill="both", expand=True, padx=18, pady=(0, 12))
+
+    def _set_icon(self):
+        try: self.iconbitmap(ICON_FILE)
+        except Exception: pass
 
     # ───── logs ─────
     def _build_logs(self, p):

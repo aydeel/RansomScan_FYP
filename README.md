@@ -48,6 +48,13 @@ python threatflow.py
 Choose the capture adapter in **Settings**, then press **Start Monitoring**. Demo mode generates synthetic
 traffic for presentations; Demo results are labelled DEMO and are never used as evidence.
 
+### Building a Windows .exe
+
+Run `build_exe.bat` from the repository folder (with the venv present). It installs PyInstaller and builds
+`dist\ThreatFlow\ThreatFlow.exe`. Keep the whole `dist\ThreatFlow` folder together. The target PC still needs
+Npcap, and Windows will ask for Administrator rights. Settings and logs are written next to the .exe.
+Use `build_exe.bat debug` to get a console window that shows error messages.
+
 ### Telegram alerts (optional)
 
 Copy `threatflow_config.example.json` to `threatflow_config.json` and fill in your own bot token and chat ID,
