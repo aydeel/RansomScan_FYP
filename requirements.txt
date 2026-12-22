@@ -1,0 +1,9 @@
+scapy
+customtkinter
+scikit-learn
+pandas
+numpy
+joblib
+psutil
+requests
+dpkt

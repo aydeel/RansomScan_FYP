@@ -1,0 +1,8 @@
+{
+  "alpha": 1.5,
+  "tg_enabled": false,
+  "tg_token": "",
+  "tg_chat": "",
+  "cooldown": 30.0,
+  "sound": true
+}

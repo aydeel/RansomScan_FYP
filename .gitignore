@@ -1,0 +1,17 @@
+# Secrets - never commit the real config (it holds the Telegram bot token)
+ransomscan_config.json
+.env
+
+# Large captures and generated files
+*.pcap
+*.pcapng
+logs/
+model_v2.pkl
+model_*_backup.pkl
+RansomScan_Incident_Report*.html
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
