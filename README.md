@@ -1,11 +1,11 @@
-# RansomScan
+# ThreatFlow
 
-**A Lightweight Agentless Malicious Network Activity Early Warning System Using Network Flow Entropy and Random Forest Classification**
+**A Lightweight Agentless Malicious Network Activity Early Warning System Using Shannon Entropy and Random Forest Classifier**
 
 Final Year Project (CSP650), Bachelor of Computer Science (Hons.) Computer Networks, Universiti Teknologi MARA.
 Author: Aidil Farhan bin Badrul Hisham. Supervisor: Prof. Dr. Kamarularifin Bin Abd Jalil.
 
-RansomScan watches the network traffic of the computer it runs on and warns the administrator when it sees
+ThreatFlow (formerly RansomScan) watches the network traffic of the computer it runs on and warns the administrator when it sees
 **data exfiltration**, **brute-force login attempts** or **traffic flooding**. It looks only at flow metadata
 (addresses, ports, packet sizes and timing), never at payload content, so it works on encrypted traffic and
 needs no endpoint agent, network tap or GPU.
@@ -27,7 +27,7 @@ needs no endpoint agent, network tap or GPU.
 
 | Path | Contents |
 |---|---|
-| `ransomscan.py` | The application (dashboard, capture engine, detector, alerts) |
+| `threatflow.py` | The application (dashboard, capture engine, detector, alerts) |
 | `model.pkl` | Trained four-class Random Forest |
 | `data/dataset_multiclass.csv` | Labelled training dataset (12,005 flows) |
 | `tools/pcap_extract.py` | Offline extractor: turns .pcap files into flows using the same rules as the live sensor |
@@ -42,7 +42,7 @@ Requirements: Windows 10/11, Python 3.10+, [Npcap](https://npcap.com/), and admi
 
 ```bash
 pip install -r requirements.txt
-python ransomscan.py
+python threatflow.py
 ```
 
 Choose the capture adapter in **Settings**, then press **Start Monitoring**. Demo mode generates synthetic
@@ -50,9 +50,9 @@ traffic for presentations; Demo results are labelled DEMO and are never used as 
 
 ### Telegram alerts (optional)
 
-Copy `ransomscan_config.example.json` to `ransomscan_config.json` and fill in your own bot token and chat ID,
-or set the environment variables `RANSOMSCAN_TG_TOKEN` and `RANSOMSCAN_TG_CHAT`.
-`ransomscan_config.json` is listed in `.gitignore`; never commit a real token.
+Copy `threatflow_config.example.json` to `threatflow_config.json` and fill in your own bot token and chat ID,
+or set the environment variables `THREATFLOW_TG_TOKEN` and `THREATFLOW_TG_CHAT`.
+`threatflow_config.json` is listed in `.gitignore`; never commit a real token.
 
 ## Results
 
@@ -81,7 +81,7 @@ systems you do not own or have permission to test.
 
 ## Data sources
 
-- Lab sessions recorded with RansomScan in a VMware/GNS3 testbed.
+- Lab sessions recorded with the prototype in a VMware/GNS3 testbed.
 - CICIDS2017: Sharafaldin, I., Lashkari, A. H., & Ghorbani, A. A. (2018). Toward generating a new intrusion
   detection dataset and intrusion traffic characterization. *ICISSP 2018*, 108-116.
   Raw captures were processed with `tools/pcap_extract.py`; the captures themselves are not included.

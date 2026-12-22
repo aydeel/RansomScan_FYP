@@ -1,4 +1,8 @@
 """
+threatflow.py - ThreatFlow (prototype v11, renamed from RansomScan on 23 Dec 2026)
+Malicious Network Activity Early Warning System using Shannon Entropy and Random Forest Classifier.
+Only names and labels changed from app11.py; the detection logic is identical.
+--- app11 notes ---
 app11.py - RansomScan v11 (multi-class: exfiltration / brute-force / flood)
 v11 (20 Dec 2026): each flow is scored ONCE when it ends (idle 3 s, FIN/RST, or every 100 packets),
   using the same rules as pcap_extract.py v3.1; conn_rate counts connections in both directions;
@@ -14,7 +18,7 @@ new "SOC console" UI + new features:
   * Demo mode (synthetic traffic through your real model - no admin / Npcap needed)
   * In-app alert banner + beep  * HTML incident report + CSV export
   * Telegram credentials in Settings / env vars (NOT hard-coded) + Test button
-  * Settings saved to ransomscan_config.json
+  * Settings saved to threatflow_config.json (older ransomscan_config.json is read once if present)
 v6 adds: Simulate-attack button (F9), Insights page (feature importance, entropy scatter, live confusion matrix,
   protocol mix), detect->Telegram latency, auto-saved session logs, sound toggle, shortcuts (F5 start/stop,
   F11 fullscreen, Ctrl+1..4 pages).
@@ -37,7 +41,8 @@ except ImportError:
 # ───────────────────────── CONFIG ─────────────────────────
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_CANDIDATES = [os.path.join(APP_DIR, "model.pkl")]
-CONFIG_FILE = os.path.join(APP_DIR, "ransomscan_config.json")
+CONFIG_FILE = os.path.join(APP_DIR, "threatflow_config.json")
+OLD_CONFIG_FILE = os.path.join(APP_DIR, "ransomscan_config.json")   # settings from the RansomScan versions
 FALLBACK_IFACE = r"\Device\NPF_{0FC5D8CC-1060-481B-9471-C62886BFD81B}"
 SIM_IFACE = "__SIMULATION__"
 IAT_BIN_SIZE, SIZE_BIN_SIZE = 0.001, 10
@@ -51,10 +56,12 @@ LABEL_ACTIONS = {"MALICIOUS": "Isolate host {src} and verify backups", "BRUTEFOR
                  "FLOOD": "Rate-limit or block {src}"}
 
 CFG = {"alpha": 1.5, "tg_enabled": False, "tg_token": "", "tg_chat": "", "cooldown": 30.0, "sound": True}
-try:
-    with open(CONFIG_FILE) as f: CFG.update(json.load(f))
-except Exception:
-    pass
+for _cfg_path in (CONFIG_FILE, OLD_CONFIG_FILE):
+    try:
+        with open(_cfg_path) as f: CFG.update(json.load(f))
+        break
+    except Exception:
+        pass
 
 def save_cfg():
     try:
@@ -85,8 +92,8 @@ def discretize(values, bin_size):
     return [round(v / bin_size) for v in values] if values and bin_size > 0 else values
 
 def tg_credentials():
-    return (os.environ.get("RANSOMSCAN_TG_TOKEN") or CFG["tg_token"],
-            os.environ.get("RANSOMSCAN_TG_CHAT") or CFG["tg_chat"])
+    return (os.environ.get("THREATFLOW_TG_TOKEN") or os.environ.get("RANSOMSCAN_TG_TOKEN") or CFG["tg_token"],
+            os.environ.get("THREATFLOW_TG_CHAT") or os.environ.get("RANSOMSCAN_TG_CHAT") or CFG["tg_chat"])
 
 def telegram_send(text):
     token, chat = tg_credentials()
@@ -102,7 +109,7 @@ def alert_text(r):
     conf = f"{r['conf']:.1%}" if r["conf"] is not None else "n/a"
     title = LABEL_TITLES.get(r["label"], "SUSPICIOUS ACTIVITY DETECTED")
     action = LABEL_ACTIONS.get(r["label"], "Investigate host {src}").format(src=r["src"])
-    return (f"🚨 <b>{title}</b>{' [DEMO]' if r['demo'] else ''}\n\n"
+    return (f"🛡 <b>ThreatFlow alert</b>\n🚨 <b>{title}</b>{' [DEMO]' if r['demo'] else ''}\n\n"
             f"🕒 <b>Time:</b> {datetime.now():%Y-%m-%d %H:%M:%S}\n"
             f"🖥 <b>Source Host:</b> {r['src']}\n🎯 <b>Destination:</b> {r['dst']}:{r['port']}\n\n"
             f"📈 <b>Detection Metrics</b>\n• Entropy (size): {r['h_size']}\n• Entropy (IAT): {r['h_iat']}\n"
@@ -328,10 +335,10 @@ class Engine(threading.Thread):
             time.sleep(random.uniform(0.15, 0.45))
 
 # ───────────────────────── APP ─────────────────────────
-class RansomScanApp(ctk.CTk):
+class ThreatFlowApp(ctk.CTk):
     def __init__(self):
         super().__init__()
-        self.title("RansomScan — Ransomware Early Warning System")
+        self.title("ThreatFlow — Malicious Network Activity Early Warning System")
         self.geometry("1440x880"); self.minsize(1180, 720); self.configure(fg_color=BG)
         self.model = None
         for p in MODEL_CANDIDATES:
@@ -388,7 +395,7 @@ class RansomScanApp(ctk.CTk):
         self.logo_frame = logo = ctk.CTkFrame(sb, fg_color="transparent"); logo.pack(fill="x", padx=20, pady=(12, 28))
         ctk.CTkLabel(logo, text="🛡", font=("Segoe UI Emoji", 20), width=42, height=42, fg_color="#0E3A4A", corner_radius=12).pack(side="left")
         self.logo_text = t = ctk.CTkFrame(logo, fg_color="transparent"); t.pack(side="left", padx=12)
-        lbl(t, "RansomScan", 19, True).pack(anchor="w"); lbl(t, "EARLY WARNING SYSTEM", 8, True, ACCENT).pack(anchor="w")
+        lbl(t, "ThreatFlow", 19, True).pack(anchor="w"); lbl(t, "EARLY WARNING SYSTEM", 8, True, ACCENT).pack(anchor="w")
         self.nav, self.nav_icons = {}, {}
         for name, icon in (("Dashboard", "▦"), ("Flow Logs", "≡"), ("Insights", "◈"), ("Settings", "⚙")):
             b = ctk.CTkButton(sb, text=f"  {icon}   {name}", anchor="w", height=44, corner_radius=10, font=("Segoe UI", 14),
@@ -402,7 +409,7 @@ class RansomScanApp(ctk.CTk):
         lbl(foot, "Model: loaded ✓" if self.model else "Model: NOT FOUND (heuristic)", 11, color=GREEN if self.model else AMBER).pack(anchor="w", pady=(4, 0))
         ctk.CTkFrame(foot, height=1, fg_color=BORDER).pack(fill="x", pady=14)
         self.clock_lbl = lbl(foot, "", 20, True); self.clock_lbl.pack(anchor="w")
-        lbl(foot, "RansomScan Project · Security admin", 10, color=MUTED).pack(anchor="w")
+        lbl(foot, "ThreatFlow Project · Security admin", 10, color=MUTED).pack(anchor="w")
 
     def _toggle_sidebar(self):
         self.sb_open = not self.sb_open
@@ -553,7 +560,7 @@ class RansomScanApp(ctk.CTk):
 
         c = card(L); c.pack(fill="x", pady=10)
         lbl(c, "Telegram alerts", 15, True).pack(anchor="w", padx=24, pady=(18, 0))
-        lbl(c, "Credentials stay on this PC (config file) — or set RANSOMSCAN_TG_TOKEN / RANSOMSCAN_TG_CHAT.", 12, color=MUTED).pack(anchor="w", padx=24, pady=4)
+        lbl(c, "Credentials stay on this PC (config file) — or set THREATFLOW_TG_TOKEN / THREATFLOW_TG_CHAT.", 12, color=MUTED).pack(anchor="w", padx=24, pady=4)
         self.tg_on = tk.BooleanVar(value=CFG["tg_enabled"])
         ctk.CTkSwitch(c, text="Send alerts to Telegram", variable=self.tg_on, progress_color=GREEN).pack(anchor="w", padx=24, pady=(8, 2))
         self.snd_on = tk.BooleanVar(value=CFG["sound"])
@@ -605,7 +612,7 @@ class RansomScanApp(ctk.CTk):
         CFG.update(tg_token=self.tg_token.get().strip(), tg_chat=self.tg_chat.get().strip())
         self.tg_status.configure(text="sending…", text_color=MUTED)
         def work():
-            s = telegram_send("✅ RansomScan test message — alerts are working.")
+            s = telegram_send("✅ ThreatFlow test message — alerts are working.")
             self.after(0, lambda: self.tg_status.configure(text=s, text_color=GREEN if s == "sent" else RED))
         threading.Thread(target=work, daemon=True).start()
 
@@ -648,7 +655,7 @@ class RansomScanApp(ctk.CTk):
         err = e.error or (getattr(e.sniffer, "exception", None) if e.sniffer else None)
         if err:
             messagebox.showerror("Capture failed", f"Packet capture could not start:\n{err}\n\n"
-                                 "Run RansomScan as Administrator and check that Npcap is installed.")
+                                 "Run ThreatFlow as Administrator and check that Npcap is installed.")
             self.toggle_monitoring()
 
     def _on_flow(self, r):
@@ -751,7 +758,7 @@ class RansomScanApp(ctk.CTk):
     # ───── exports ─────
     def export_csv(self):
         if not self.flows: return messagebox.showwarning("No data", "No flows captured yet.")
-        path = filedialog.asksaveasfilename(defaultextension=".csv", filetypes=[("CSV", "*.csv")], initialfile="RansomScan_Logs.csv")
+        path = filedialog.asksaveasfilename(defaultextension=".csv", filetypes=[("CSV", "*.csv")], initialfile="ThreatFlow_Logs.csv")
         if not path: return
         keys = ["time", "src", "sport", "dst", "proto", "port", "count", "duration", "h_size", "h_iat", "conn_rate", "label", "conf", "tau"]
         with open(path, "w", newline="") as f:
@@ -760,7 +767,7 @@ class RansomScanApp(ctk.CTk):
 
     def export_report(self):
         if not self.flows: return messagebox.showwarning("No data", "No flows captured yet.")
-        path = filedialog.asksaveasfilename(defaultextension=".html", filetypes=[("HTML", "*.html")], initialfile="RansomScan_Incident_Report.html")
+        path = filedialog.asksaveasfilename(defaultextension=".html", filetypes=[("HTML", "*.html")], initialfile="ThreatFlow_Incident_Report.html")
         if not path: return
         top = sorted(self.hosts.items(), key=lambda kv: (-kv[1]["mal"], -kv[1]["flows"]))[:10]
         bad = [r for r in self.flows if r["label"] != "BENIGN"][-50:]
@@ -768,10 +775,10 @@ class RansomScanApp(ctk.CTk):
         host_rows = "".join(tr([h, st["flows"], st["mal"]]) for h, st in top)
         bad_rows = "".join(tr([r["time"], r["src"], f'{r["dst"]}:{r["port"]}', r["label"], r["h_size"],
                                "" if r["conf"] is None else f'{r["conf"]:.1%}']) for r in bad)
-        doc = (f"<html><head><meta charset='utf-8'><title>RansomScan report</title><style>body{{font-family:Segoe UI,Arial;margin:40px;color:#16202e}}"
+        doc = (f"<html><head><meta charset='utf-8'><title>ThreatFlow report</title><style>body{{font-family:Segoe UI,Arial;margin:40px;color:#16202e}}"
                f"table{{border-collapse:collapse;width:100%;margin:12px 0}}td,th{{border:1px solid #d5dbe5;padding:6px 10px;font-size:13px}}th{{background:#eef2f8}}"
                f".k{{display:inline-block;margin-right:28px}}.k b{{font-size:26px;display:block}}</style></head><body>"
-               f"<h1>RansomScan — Session Incident Report</h1><p>Generated {datetime.now():%Y-%m-%d %H:%M:%S} · α = {CFG['alpha']}</p>"
+               f"<h1>ThreatFlow — Session Incident Report</h1><p>Generated {datetime.now():%Y-%m-%d %H:%M:%S} · α = {CFG['alpha']}</p>"
                f"<div><span class='k'><b>{len(self.flows)}</b>flows</span><span class='k'><b>{self.ben}</b>benign</span>"
                f"<span class='k'><b style='color:#d11d46'>{self.mal}</b>malicious</span></div>"
                f"<h2>Top hosts</h2><table><tr><th>Host</th><th>Flows</th><th>Malicious</th></tr>{host_rows}</table>"
@@ -846,7 +853,7 @@ class RansomScanApp(ctk.CTk):
         try:
             d = os.path.join(APP_DIR, "logs"); os.makedirs(d, exist_ok=True)
             tag = "demo_" if self.flows[0]["demo"] else ""
-            path = os.path.join(d, datetime.now().strftime(f"RansomScan_{tag}%Y%m%d_%H%M%S.csv"))
+            path = os.path.join(d, datetime.now().strftime(f"ThreatFlow_{tag}%Y%m%d_%H%M%S.csv"))
             keys = ["time", "src", "sport", "dst", "proto", "port", "count", "duration", "h_size", "h_iat", "conn_rate", "label", "conf", "tau"]
             with open(path, "w", newline="") as f:
                 w = csv.DictWriter(f, fieldnames=keys, extrasaction="ignore"); w.writeheader(); w.writerows(self.flows)
@@ -981,4 +988,4 @@ class RansomScanApp(ctk.CTk):
         self.destroy()
 
 if __name__ == "__main__":
-    RansomScanApp().mainloop()
+    ThreatFlowApp().mainloop()
